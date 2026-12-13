@@ -1,16 +1,17 @@
-// A working best-game-01 entry (Node 22, standard library only): the game is this directory's
-// game/ folder, plain static files a desktop browser loads offline (game/index.html and its ES
-// modules, no library and no network request), and the program hands it in. It copies game/ and
-// screenshots/ from beside this file to /output and writes /output/dossier.json, the summary the
-// judge reads, with the vendored make.fun library. A starting point, not a winner: Block Dodger, a
-// plain 2D canvas game where a paddle dodges falling blocks and catches coins, with a title screen,
-// score, lives and levels, game over and restart, flat colours and no sound. Build your own game
-// (any genre, any library you vendor under game/, or none), put your 3 or 4 PNG or JPEG screenshots
-// in screenshots/ (the first by name is the cover) and run it.
+// Tidecall — a hand-in program for our fishing game of the same name.
 //
-// Serve it locally with `node serve.ts`, then open http://localhost:8080.
-// Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
+// The game itself is the static site in game/ beside this file: a browser fishing game
+// (cast, wait for the bite, reel the catch in, spend the catch at the shop), plain HTML,
+// CSS and JavaScript that runs offline from a desktop browser with no network requests.
+// This program hands it in: it copies game/ and screenshots/ from beside this file into
+// the output directory and writes dossier.json there, the summary the judge reads, using
+// the vendored make.fun library in vendor/.
+//
+// To try the hand-in on your own machine, point it at a folder of your choice and run:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
+// Inside the grader's container, MAKEFUN_OUTPUT_DIR is unset and /output is used instead.
+// The screenshots in screenshots/ are the game's real play, in name order, the first
+// (1-cast.jpg) the cover image.
 
 import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { closeSync, lstatSync, openSync, readdirSync, readSync } from 'node:fs';
@@ -22,10 +23,29 @@ import { DOSSIER_MAX_BYTES, DOSSIER_MAX_IMAGES, DossierError, GAME_PATH_MAX_BYTE
 const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
+// Fail fast, before copying anything, when a folder this hand-in needs is not beside main.ts:
+// a missing game/ or screenshots/ would otherwise surface later as a vague dossier refusal.
+const requiredBeside = ['game', 'screenshots'] as const;
+for (const name of requiredBeside) {
+  const folder = join(here, name);
+  if (!existsSync(folder) || !lstatSync(folder).isDirectory()) {
+    throw new Error(`Tidecall hand-in: ${name}/ is missing beside main.ts (expected at ${folder}); copy it in and run again.`);
+  }
+}
+
 mkdirSync(out, { recursive: true });
 cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
 mkdirSync(join(out, 'screenshots'), { recursive: true });
 if (existsSync(join(here, 'screenshots'))) cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
+
+// Check the copy landed before the dossier is built: list what was written under the
+// output directory and bail out with a readable error if a folder came up empty.
+const written = (rel: string): string[] => readdirSync(join(out, rel), { recursive: true }).map(String).sort();
+const gameFiles = written('game');
+const shotFiles = written('screenshots');
+if (gameFiles.length === 0) throw new Error(`Tidecall hand-in: game/ copied to ${join(out, 'game')} but holds no files.`);
+if (shotFiles.length === 0) throw new Error(`Tidecall hand-in: screenshots/ copied to ${join(out, 'screenshots')} but holds no images.`);
+console.log(`Tidecall hand-in: wrote ${gameFiles.length} game file(s) and ${shotFiles.length} screenshot(s) to ${out}.`);
 
 // The scorer's own caps (reference/gate.json): only text_max_bytes shapes the bytes; the others refuse an entry the
 // scorer would refuse (more than 4 screenshots or one over 256 KiB; more than 993 files in game/ or 48 MiB of game
